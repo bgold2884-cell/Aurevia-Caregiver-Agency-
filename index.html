@@ -169,10 +169,10 @@ fr.onsubmit=function(e){e.preventDefault();var d=new FormData(fr);
 if(d.get("decl")!="Yes, I confirm."){$("#cerr").textContent="You must agree to the declaration to submit your application.";return}var guarantorNin=d.get("gnin");if(!guarantorNin||!guarantorNin.size){$("#cerr").textContent="A guarantor NIN document is required to submit your application.";return}if(d.get("doccons")!="Yes"){$("#cerr").textContent="Please confirm that your guarantor has given permission before submitting their documents.";return}
 var m=["AUREVIA career application"],pos=d.get("pos");
 CFS.forEach(function(s){if(s[2]&&s[2]!=pos)return;s[1].forEach(function(f){var v,id=f[0];
-if(f[2]=="f"||f[2]=="fm")return;if(f[2]=="g")v=["n","r","p","a"].map(function(k){return d.get(id+"_"+k)}).filter(Boolean).join(", ");
+if(f[2]=="f"||f[2]=="fm"||f[2]=="img")return;if(f[2]=="g")v=["n","r","p","a"].map(function(k){return d.get(id+"_"+k)}).filter(Boolean).join(", ");
 else if(f[2]=="c")v=d.getAll(id).join(", ");else v=d.get(id);
 var o=d.get(id+"_o");if(o)v=(v?v+" ":"")+"(Other: "+o+")";
-if(v)m.push(f[1]+"\n"+v)})});
+if(v)m.push("["+id+"] "+f[1]+"\n"+v)})});
 var t=m.join("\n\n");upl(d,["cvf","crf","idf","anin","aphoto","gnin","gphoto"],function(fl,err){if(err){$("#cerr").textContent=err;return}save("career",d.get("fullname"),d.get("phone"),t,{email:d.get("email"),files:fl});
 fr.outerHTML='<div class="c"><h3>Thank you for applying to AUREVIA CAREGIVER AGENCY LTD.</h3><p><span class="nodb">WhatsApp should have opened with your application. If it did not, or the message looks cut off, copy the text below and send it to '+CT.phone+'.</span><span class="isdb">Your answers have been saved securely for our team to review. You do not need to send anything on WhatsApp.</span> Submitting does not guarantee employment or placement.</p><textarea id="cta" rows="8" readonly></textarea><p><button class="btn" id="cpy" type="button">Copy application</button></p></div>';
 $("#cta").value=t;$("#cpy").onclick=function(){$("#cta").select();try{document.execCommand("copy");this.textContent="Copied"}catch(x){}}})}}
