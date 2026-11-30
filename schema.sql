@@ -26,11 +26,12 @@ revoke all on function public.career_uploads_complete(jsonb) from public;
 grant execute on function public.career_uploads_complete(jsonb) to anon, authenticated;
 
 create or replace function public.career_message_complete(p_message text)
-returns boolean language plpgsql immutable set search_path = public as $
+returns boolean language plpgsql immutable set search_path = public as $$
 declare
   position_name text;
   required_ids text[] := array['fullname','phone','wa','email','addr','city','state','elig','nok','nokp','pos','why','wtype','resume','edu','trn','trnd','lic','licd','wrk','yrs','emp','duty','left','compl','std','loc','shift','home','pay','more','idy','idt','qev','g1','g2','ref','chk','doccons','decl','afn','adt']::text[];
   field_id text;
+  field_value text;
 begin
   position_name := btrim(split_part(split_part(coalesce(p_message, ''), '[pos]', 2), chr(10), 2));
   case position_name
@@ -42,42 +43,13 @@ begin
   end case;
   foreach field_id in array required_ids loop
     if position('[' || field_id || ']' in coalesce(p_message, '')) = 0 then return false; end if;
+    field_value := btrim(split_part(split_part(coalesce(p_message, ''), '[' || field_id || ']', 2), chr(10), 2));
+    if field_value = '' then return false; end if;
   end loop;
   return true;
 end;
-$;
+$$;
 
--- Public website can READ settings, products and published posts. Visitors can only ADD submissions and orders, never read them.
-create policy "read settings" on settings for select to anon, authenticated using (true);
-create policy "read products" on products for select to anon, authenticated using (true);
-create policy "read posts" on posts for select to anon, authenticated using (published or is_staff());
-drop policy if exists "visitors add submissions" on submissions;
-create policy "visitors add submissions" on submissions for insert to anon, authenticated
-with check (
- type in ('career','assessment','escort','enquiry')
- and length(coalesce(message, '')) < 30000
- and (type <> 'career' or (
-   nullif(btrim(coalesce(name, '')), '') is not null
-   and nullif(btrim(coalesce(phone, '')), '') is not null
-   and nullif(btrim(coalesce(email, '')), '') is not null
-   and public.career_message_complete(message)
-   and public.career_uploads_complete(files)
- ))
-);
-create policy "visitors add orders" on orders for insert to anon, authenticated with check (jsonb_typeof(items)='array' and length(name) < 200);
-create policy "staff read submissions" on submissions for select to authenticated using (is_staff());
-create policy "staff update submissions" on submissions for update to authenticated using (is_staff()) with check (is_staff());
-create policy "owner delete submissions" on submissions for delete to authenticated using (is_owner());
-create policy "staff read orders" on orders for select to authenticated using (is_staff());
-create policy "staff update orders" on orders for update to authenticated using (is_staff()) with check (is_staff());
-create policy "owner delete orders" on orders for delete to authenticated using (is_owner());
-create policy "owner delete posts" on posts for delete to authenticated using (is_owner());
-create policy "owner delete products" on products for delete to authenticated using (is_owner());
-do $$ declare t text; begin
- foreach t in array array['posts','products','settings'] loop
-  execute format('create policy "%s staff insert" on %I for insert to authenticated with check (is_staff())', t, t);
-  execute format('create policy "%s staff update" on %I for update to authenticated using (is_staff()) with check (is_staff())', t, t);
- end loop; end $$;
 create policy "read own staff row" on staff for select to authenticated using (lower(email)=lower(auth.jwt()->>'email') or is_owner());
 create policy "owner manages staff" on staff for all to authenticated using (is_owner()) with check (is_owner());
 -- Public file storage (photos, logo, brochure PDF)
