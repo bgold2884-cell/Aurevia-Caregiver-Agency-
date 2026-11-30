@@ -8,6 +8,12 @@ Free plans have limits that can change. Check their pricing pages before relying
 2. Open `schema.sql` in a text editor. On the LAST line, replace `change-me@example.com` with YOUR email (small letters).
 3. In Supabase open SQL Editor > New query, paste the whole file, press Run. It should say "Success".
 
+## Update an existing website: enforce complete career applications
+1. Open the repository folder `migrations` and open `20261130_enforce_career_application_completeness.sql`.
+2. In Supabase, open SQL Editor > New query, paste the complete migration, and press Run.
+3. Confirm it reports Success. This adds database-side checks for every required career answer and verifies that the seven required private uploads exist before a career application can be saved.
+4. The Careers form now requires every displayed field, CV, credentials, valid ID, applicant NIN, applicant passport photo, guarantor NIN, and guarantor passport photo. Questions for other job positions remain hidden and are not required.
+
 ## 2. Connect the website
 1. In Supabase go to Project Settings > API. Copy the Project URL and the "anon public" key.
 2. Open `config.js`, paste them between the quotes, save.
