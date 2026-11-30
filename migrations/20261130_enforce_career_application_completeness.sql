@@ -20,6 +20,7 @@ declare
   position_name text;
   required_ids text[] := array['fullname','phone','wa','email','addr','city','state','elig','nok','nokp','pos','why','wtype','resume','edu','trn','trnd','lic','licd','wrk','yrs','emp','duty','left','compl','std','loc','shift','home','pay','more','idy','idt','qev','g1','g2','ref','chk','doccons','decl','afn','adt']::text[];
   field_id text;
+  field_value text;
 begin
   position_name := btrim(split_part(split_part(coalesce(p_message, ''), '[pos]', 2), chr(10), 2));
   case position_name
@@ -31,10 +32,13 @@ begin
   end case;
   foreach field_id in array required_ids loop
     if position('[' || field_id || ']' in coalesce(p_message, '')) = 0 then return false; end if;
+    field_value := btrim(split_part(split_part(coalesce(p_message, ''), '[' || field_id || ']', 2), chr(10), 2));
+    if field_value = '' then return false; end if;
   end loop;
   return true;
 end;
 $$;
+
 
 drop policy if exists "visitors add submissions" on submissions;
 create policy "visitors add submissions" on submissions for insert to anon, authenticated
