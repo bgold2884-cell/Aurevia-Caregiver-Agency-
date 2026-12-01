@@ -49,7 +49,7 @@ async function clientTimeline(clientId){
  target.innerHTML='<div class="card"><div class="row"><h3>Complete client timeline</h3><span class="tag">'+events.length+' entries</span></div><p class="n">Current records and available change-history entries are shown newest first. History visibility follows your staff permissions.</p>'+(events.length?events.map(x=>'<details class="card"><summary><b>'+esc(x.title)+'</b> · '+esc(x.action)+' <span class="tag">'+esc(x.date?new Date(x.date).toLocaleString():"Date not recorded")+'</span></summary><pre>'+esc(x.summary)+'</pre></details>').join(""):'<p class="n">No linked service, payment, Care Circle or change-history records were found for this client yet.</p>')+'</div>';
 }
 
-async async function recordHistory(tableName,recordId){
+async function recordHistory(tableName,recordId){
  var m=$("#main"),moduleKey=Object.keys(MODULES).find(k=>MODULES[k].table===tableName);
  var current=await sb.from(tableName).select("*").eq("id",recordId).maybeSingle();
  var sourceId=current.data&&current.data.source_submission_id;
