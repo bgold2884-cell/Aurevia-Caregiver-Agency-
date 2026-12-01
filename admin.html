@@ -49,20 +49,28 @@ async function clientTimeline(clientId){
  target.innerHTML='<div class="card"><div class="row"><h3>Complete client timeline</h3><span class="tag">'+events.length+' entries</span></div><p class="n">Current records and available change-history entries are shown newest first. History visibility follows your staff permissions.</p>'+(events.length?events.map(x=>'<details class="card"><summary><b>'+esc(x.title)+'</b> · '+esc(x.action)+' <span class="tag">'+esc(x.date?new Date(x.date).toLocaleString():"Date not recorded")+'</span></summary><pre>'+esc(x.summary)+'</pre></details>').join(""):'<p class="n">No linked service, payment, Care Circle or change-history records were found for this client yet.</p>')+'</div>';
 }
 
-async function recordHistory(tableName,recordId){
- var m=$("#main"),r=await sb.from("activity_history").select("*").eq("table_name",tableName).eq("record_id",recordId).order("changed_at",{ascending:false}).limit(200);
+async async function recordHistory(tableName,recordId){
+ var m=$("#main"),moduleKey=Object.keys(MODULES).find(k=>MODULES[k].table===tableName);
+ var current=await sb.from(tableName).select("*").eq("id",recordId).maybeSingle();
+ var sourceId=current.data&&current.data.source_submission_id;
+ var application=sourceId?await sb.from("submissions").select("*").eq("id",sourceId).maybeSingle():{data:null,error:null};
+ var r=await sb.from("activity_history").select("*").eq("table_name",tableName).eq("record_id",recordId).order("changed_at",{ascending:false}).limit(200);
  if(r.error){m.innerHTML='<div class="card">Could not load record history: '+esc(r.error.message)+'</div>';return}
  var rows=r.data||[],hidden=["id","created_at","updated_at","source_submission_id","source_submission_type"];
- function label(k){return k.replace(/_/g," ").replace(/\b\w/g,function(z){return z.toUpperCase()})}
- function value(v){if(v===null||v===undefined||v==="")return "—";if(typeof v==="boolean")return v?"Yes":"No";if(Array.isArray(v))return v.length?v.map(value).join(", "):"—";if(typeof v==="object")return JSON.stringify(v);return String(v)}
+ function label(k){return k.replace(/_/g," ").replace(/\b\w/g,z=>z.toUpperCase())}
+ function value(v){if(v===null||v===undefined||v==="")return "—";if(typeof v==="boolean")return v?"Yes":"No";if(Array.isArray(v))return v.length?v.map(value).join(", "):"—";if(typeof v==="object")return JSON.stringify(v,null,2);return String(v)}
+ function fields(obj){if(!obj)return '<p class="n">No details available.</p>';return '<div class="history-changes">'+Object.keys(obj).filter(k=>hidden.indexOf(k)<0).map(k=>'<div class="card"><b>'+esc(label(k))+'</b><p>'+esc(value(obj[k]))+'</p></div>').join("")+'</div>'}
  function changes(x){
   var old=x.old_data||{},now=x.new_data||{},keys=Object.keys(x.action==="INSERT"?now:x.action==="DELETE"?old:Object.assign({},old,now)).filter(k=>hidden.indexOf(k)<0);
   if(x.action==="UPDATE")keys=keys.filter(k=>JSON.stringify(old[k])!==JSON.stringify(now[k]));
-  if(!keys.length)return '<p class="n">No displayable field changes.</p>';
+  if(!keys.length)return '<p class="n">No field changes recorded.</p>';
   return '<div class="history-changes">'+keys.map(k=>'<div class="card"><b>'+esc(label(k))+'</b>'+(x.action==="INSERT"?'<p>'+esc(value(now[k]))+'</p>':x.action==="DELETE"?'<p>'+esc(value(old[k]))+'</p>':'<p><span class="n">Before:</span> '+esc(value(old[k]))+'</p><p><span class="n">After:</span> '+esc(value(now[k]))+'</p>')+'</div>').join("")+'</div>';
  }
- m.innerHTML='<div class="card"><button id="backRecordHistory">Back to records</button><h2>Record history</h2>'+(rows.length?rows.map(x=>'<details class="card"><summary><b>'+(x.action==="INSERT"?"Record created":x.action==="UPDATE"?"Record updated":x.action==="DELETE"?"Record deleted":esc(x.action))+'</b><p class="n">'+esc(new Date(x.changed_at).toLocaleString())+' · '+esc(x.changed_by_email||"System")+'</p></summary>'+changes(x)+'</details>').join(""):'<p class="n">No history has been recorded for this record yet.</p>')+'</div>';
- $("#backRecordHistory").onclick=()=>moduleEd(tableName);
+ var app=application.data;
+ var appFiles=app&&Array.isArray(app.files)?app.files:[];
+ m.innerHTML='<div class="card"><button id="backRecordHistory">Back to records</button><h2>Full record history</h2>'+(app?'<section class="card"><h3>Original application submitted</h3><p><b>Applicant:</b> '+esc(app.name||"—")+'</p><p><b>Phone:</b> '+esc(app.phone||"—")+' · <b>Email:</b> '+esc(app.email||"—")+'</p><p><b>Submitted:</b> '+esc(app.created_at?new Date(app.created_at).toLocaleString():"—")+'</p><h4>All application answers and details</h4><div class="card"><pre>'+esc(app.message||"No application message was saved.")+'</pre></div>'+(appFiles.length?'<h4>Certificates and uploaded documents</h4>'+appFiles.map(f=>'<button data-history-file="'+esc(f.path)+'">'+esc(f.name||f.kind||"Open document")+'</button>').join(" "):'<p class="n">No uploaded files were attached to this application.</p>')+'</section>':'')+(current.data?'<details class="card" open><summary><b>Current complete record details</b></summary>'+fields(current.data)+'</details>':'')+(rows.length?rows.map(x=>'<details class="card"><summary><b>'+(x.action==="INSERT"?"Record created":x.action==="UPDATE"?"Record updated":x.action==="DELETE"?"Record deleted":esc(x.action))+'</b><p class="n">'+esc(new Date(x.changed_at).toLocaleString())+' · '+esc(x.changed_by_email||"System")+'</p></summary>'+changes(x)+'</details>').join(""):'<p class="n">No history changes have been recorded yet.</p>')+'</div>';
+ $("#backRecordHistory").onclick=()=>moduleKey?moduleEd(moduleKey):go("home");
+ m.onclick=async function(e){var path=e.target.dataset.historyFile;if(!path)return;var signed=await sb.storage.from("applications").createSignedUrl(path,600);if(signed.error){msg(signed.error.message);return}window.open(signed.data.signedUrl,"_blank","noopener")};
 }
 
 async function historyEd(){
