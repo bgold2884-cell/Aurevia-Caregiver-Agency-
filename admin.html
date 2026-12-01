@@ -33,7 +33,7 @@ area:[["n","Area name"]],del:[["n","Delivery area"],["fee","Delivery fee in nair
 
 async function clientTimeline(clientId){
  var m=$("#main"),clientResult=await sb.from("clients").select("*").eq("id",clientId).maybeSingle(),client=clientResult.data;
- if(!client){m.innerHTML='<div class="card">Client record could not be found. <button id="timelineBack">Back to clients</button></div>';$("#timelineBack").onclick=()=>moduleEd("clients");return}
+ if(!client){m.innerHTML='<div class="card">Client record could not be found. <button id="timelineBack">Back to clients</button></div>';$("#timelineBack").onclick=()=>{moduleEd("clients").then(()=>window.scrollTo(0,0))};return}
  m.innerHTML='<div class="card"><button id="timelineBack">← Back to clients</button><h2>'+esc(client.full_name)+'</h2><p class="n">Client history · '+esc(client.phone||"No phone recorded")+'</p><p>'+esc(client.email||"")+'</p></div><div id="clientTimeline"><p class="n">Loading client history…</p></div>';
  $("#timelineBack").onclick=()=>moduleEd("clients");
  var specs=[["Hospital escorts & one-time services","service_records","client_id","appointment_date"],["Care assignments","care_assignments","client_id","start_date"],["Care Circle memberships","care_circle_memberships","client_id","created_at"],["Invoices","invoices","client_id","issue_date"],["Payments & financial records","financial_transactions","related_client_id","transaction_date"]];
@@ -69,7 +69,7 @@ async function recordHistory(tableName,recordId){
  var app=application.data;
  var appFiles=app&&Array.isArray(app.files)?app.files:[];
  m.innerHTML='<div class="card"><button id="backRecordHistory">Back to records</button><h2>Full record history</h2>'+(app?'<section class="card"><h3>Original application submitted</h3><p><b>Applicant:</b> '+esc(app.name||"—")+'</p><p><b>Phone:</b> '+esc(app.phone||"—")+' · <b>Email:</b> '+esc(app.email||"—")+'</p><p><b>Submitted:</b> '+esc(app.created_at?new Date(app.created_at).toLocaleString():"—")+'</p><h4>All application answers and details</h4><div class="card"><pre>'+esc(app.message||"No application message was saved.")+'</pre></div>'+(appFiles.length?'<h4>Certificates and uploaded documents</h4>'+appFiles.map(f=>'<button data-history-file="'+esc(f.path)+'">'+esc(f.name||f.kind||"Open document")+'</button>').join(" "):'<p class="n">No uploaded files were attached to this application.</p>')+'</section>':'')+(current.data?'<details class="card" open><summary><b>Current complete record details</b></summary>'+fields(current.data)+'</details>':'')+(rows.length?rows.map(x=>'<details class="card"><summary><b>'+(x.action==="INSERT"?"Record created":x.action==="UPDATE"?"Record updated":x.action==="DELETE"?"Record deleted":esc(x.action))+'</b><p class="n">'+esc(new Date(x.changed_at).toLocaleString())+' · '+esc(x.changed_by_email||"System")+'</p></summary>'+changes(x)+'</details>').join(""):'<p class="n">No history changes have been recorded yet.</p>')+'</div>';
- $("#backRecordHistory").onclick=()=>moduleKey?moduleEd(moduleKey):go("home");
+ $("#backRecordHistory").onclick=()=>{if(moduleKey){moduleEd(moduleKey).then(()=>window.scrollTo(0,0))}else{go("home");window.scrollTo(0,0)}};
  m.onclick=async function(e){var path=e.target.dataset.historyFile;if(!path)return;var signed=await sb.storage.from("applications").createSignedUrl(path,600);if(signed.error){msg(signed.error.message);return}window.open(signed.data.signedUrl,"_blank","noopener")};
 }
 
